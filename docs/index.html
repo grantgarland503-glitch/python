@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Training" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Training Time Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --surface2: #1c1c28;
+      --border: #2a2a3a;
+      --accent: #00e5ff;
+      --accent2: #ff4757;
+      --green: #2ed573;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: max(32px, env(safe-area-inset-top)) 16px 64px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    header { text-align: center; margin-bottom: 40px; }
+
+    header h1 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      text-shadow: 0 0 20px rgba(0, 229, 255, 0.4);
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 4px;
+      letter-spacing: 0.05em;
+    }
+
+    .main-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 32px;
+      width: 100%;
+      max-width: 640px;
+      margin-bottom: 24px;
+    }
+
+    .timer-display { text-align: center; margin-bottom: 32px; }
+
+    .timer-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .timer-digits {
+      font-size: clamp(3rem, 10vw, 5rem);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+      color: var(--text);
+      transition: color 0.3s;
+    }
+
+    .timer-digits.running {
+      color: var(--accent);
+      text-shadow: 0 0 30px rgba(0, 229, 255, 0.35);
+    }
+
+    .btn-row { display: flex; gap: 12px; justify-content: center; margin-bottom: 36px; }
+
+    .btn {
+      padding: 14px 40px;
+      border: none;
+      border-radius: 50px;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.2s, opacity 0.2s;
+    }
+
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+    .btn-start {
+      background: var(--green);
+      color: #000;
+      box-shadow: 0 4px 20px rgba(46, 213, 115, 0.35);
+    }
+    .btn-start:not(:disabled):hover { box-shadow: 0 4px 28px rgba(46, 213, 115, 0.6); }
+
+    .btn-stop {
+      background: var(--accent2);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(255, 71, 87, 0.35);
+    }
+    .btn-stop:not(:disabled):hover { box-shadow: 0 4px 28px rgba(255, 71, 87, 0.6); }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+
+    @media (max-width: 480px) {
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+      user-select: none;
+    }
+
+    .stat-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0, 229, 255, 0.12);
+    }
+
+    .stat-card.active {
+      border-color: var(--accent);
+      background: rgba(0, 229, 255, 0.07);
+      box-shadow: 0 0 0 1px var(--accent), 0 6px 24px rgba(0, 229, 255, 0.18);
+    }
+
+    .stat-icon { font-size: 1.3rem; margin-bottom: 6px; }
+
+    .stat-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .stat-unit { font-size: 0.7rem; color: var(--muted); margin-top: 3px; }
+
+    .stat-expanded {
+      margin-top: 16px;
+      background: var(--surface2);
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      padding: 20px 24px;
+      text-align: center;
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .stat-expanded.show { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .expanded-value {
+      font-size: 3.5rem;
+      font-weight: 900;
+      color: var(--accent);
+      text-shadow: 0 0 20px rgba(0, 229, 255, 0.4);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .expanded-label {
+      font-size: 1rem;
+      color: var(--muted);
+      margin-top: 4px;
+      text-transform: lowercase;
+    }
+
+    .history-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 32px;
+      width: 100%;
+      max-width: 640px;
+    }
+
+    .history-card h2 {
+      font-size: 0.75rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .history-empty { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 24px 0; }
+
+    .history-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+    }
+
+    .history-day { font-weight: 700; font-size: 0.95rem; color: var(--text); }
+    .history-date { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .history-right { text-align: right; }
+    .history-time { font-size: 1.1rem; font-weight: 800; color: var(--accent); }
+
+    .history-bar-wrap {
+      width: 100%;
+      height: 4px;
+      background: var(--border);
+      border-radius: 4px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .history-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 12px 24px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      transition: transform 0.3s ease;
+      z-index: 999;
+      white-space: nowrap;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.success { border-color: var(--green); color: var(--green); }
+    .toast.error { border-color: var(--accent2); color: var(--accent2); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Training Tracker</h1>
+    <p>Lock in. Track every rep of time.</p>
+  </header>
+
+  <div class="main-card">
+    <div class="timer-display">
+      <div class="timer-label" id="timerLabel">Session Time</div>
+      <div class="timer-digits" id="timerDigits">00:00:00</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-start" id="btnStart">Start</button>
+      <button class="btn btn-stop" id="btnStop" disabled>Done</button>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card" id="card-days" data-stat="days">
+        <div class="stat-icon">📅</div>
+        <div class="stat-label">Days</div>
+        <div class="stat-value" id="val-days">0</div>
+        <div class="stat-unit">days trained</div>
+      </div>
+      <div class="stat-card" id="card-hours" data-stat="hours">
+        <div class="stat-icon">⏱️</div>
+        <div class="stat-label">Hours</div>
+        <div class="stat-value" id="val-hours">0</div>
+        <div class="stat-unit">total hours</div>
+      </div>
+      <div class="stat-card" id="card-minutes" data-stat="minutes">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-label">Minutes</div>
+        <div class="stat-value" id="val-minutes">0</div>
+        <div class="stat-unit">total minutes</div>
+      </div>
+      <div class="stat-card" id="card-seconds" data-stat="seconds">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-label">Seconds</div>
+        <div class="stat-value" id="val-seconds">0</div>
+        <div class="stat-unit">total seconds</div>
+      </div>
+    </div>
+
+    <div class="stat-expanded" id="statExpanded">
+      <div class="expanded-value" id="expandedValue">—</div>
+      <div class="expanded-label" id="expandedLabel"></div>
+    </div>
+  </div>
+
+  <div class="history-card">
+    <h2>Daily History</h2>
+    <div id="historyContainer">
+      <div class="history-empty">No training sessions yet. Hit Start to begin.</div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    'use strict';
+
+    // ── Storage layer (localStorage = survives app close & phone off) ──
+    const SESSIONS_KEY = 'tt_sessions';
+    const ACTIVE_KEY = 'tt_active';
+
+    function loadSessions() {
+      try { return JSON.parse(localStorage.getItem(SESSIONS_KEY)) || []; }
+      catch { return []; }
+    }
+    function saveSessions(s) { localStorage.setItem(SESSIONS_KEY, JSON.stringify(s)); }
+
+    function loadActive() {
+      try { return JSON.parse(localStorage.getItem(ACTIVE_KEY)); }
+      catch { return null; }
+    }
+    function saveActive(a) {
+      if (a) localStorage.setItem(ACTIVE_KEY, JSON.stringify(a));
+      else localStorage.removeItem(ACTIVE_KEY);
+    }
+
+    // Local date string YYYY-MM-DD (uses the phone's local timezone)
+    function localDateStr(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    // ── Derived stats ──
+    function getTotals(sessions) {
+      const totalSeconds = sessions.reduce((a, s) => a + s.duration, 0);
+      const days = new Set(sessions.map(s => s.date)).size;
+      return {
+        days_trained: days,
+        total_seconds: Math.floor(totalSeconds),
+        total_minutes: Math.floor(totalSeconds / 60),
+        total_hours: totalSeconds / 3600,
+      };
+    }
+
+    function getDailyHistory(sessions) {
+      const daily = {};
+      for (const s of sessions) daily[s.date] = (daily[s.date] || 0) + s.duration;
+      const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return Object.keys(daily).sort().reverse().map(date => {
+        const [y, m, d] = date.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return {
+          date,
+          day_name: days[dt.getDay()],
+          formatted: `${months[m - 1]} ${d}, ${y}`,
+          seconds: Math.floor(daily[date]),
+        };
+      });
+    }
+
+    // ── Formatting ──
+    const fmt = n => n.toLocaleString();
+
+    function fmtTime(secs) {
+      const h = Math.floor(secs / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      const s = Math.floor(secs % 60);
+      return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+    }
+
+    function fmtDuration(secs) {
+      const h = Math.floor(secs / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      const s = Math.floor(secs % 60);
+      if (h > 0) return `${h}h ${m}m`;
+      if (m > 0) return `${m}m ${s}s`;
+      return `${s}s`;
+    }
+
+    // ── UI state ──
+    let stats = { days_trained: 0, total_hours: 0, total_minutes: 0, total_seconds: 0 };
+    let selectedStat = null;
+    let timerInterval = null;
+
+    function nowSec() { return Date.now() / 1000; }
+
+    function showToast(msg, type = '') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `toast ${type} show`;
+      setTimeout(() => { t.className = 'toast'; }, 2800);
+    }
+
+    function renderTimer() {
+      const active = loadActive();
+      const el = document.getElementById('timerDigits');
+      const running = !!active;
+      const elapsed = running ? nowSec() - active.start : 0;
+      el.textContent = fmtTime(elapsed);
+      el.className = 'timer-digits' + (running ? ' running' : '');
+      document.getElementById('timerLabel').textContent =
+        running ? 'Session in Progress' : 'Session Time';
+      document.getElementById('btnStart').disabled = running;
+      document.getElementById('btnStop').disabled = !running;
+    }
+
+    function renderStats() {
+      stats = getTotals(loadSessions());
+      document.getElementById('val-days').textContent = fmt(stats.days_trained);
+      document.getElementById('val-hours').textContent = fmt(Math.floor(stats.total_hours));
+      document.getElementById('val-minutes').textContent = fmt(stats.total_minutes);
+      document.getElementById('val-seconds').textContent = fmt(stats.total_seconds);
+      if (selectedStat) selectStat(selectedStat);
+    }
+
+    function selectStat(stat) {
+      selectedStat = stat;
+      document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('active'));
+      document.getElementById('card-' + stat).classList.add('active');
+
+      let value, label;
+      switch (stat) {
+        case 'days':
+          value = fmt(stats.days_trained);
+          label = stats.days_trained === 1 ? 'day trained' : 'days trained';
+          break;
+        case 'hours':
+          value = fmt(Math.floor(stats.total_hours));
+          label = 'total hours of training';
+          break;
+        case 'minutes':
+          value = fmt(stats.total_minutes);
+          label = 'total minutes of training';
+          break;
+        case 'seconds':
+          value = fmt(stats.total_seconds);
+          label = 'total seconds of training';
+          break;
+      }
+      document.getElementById('expandedValue').textContent = value;
+      document.getElementById('expandedLabel').textContent = label;
+      document.getElementById('statExpanded').classList.add('show');
+    }
+
+    function renderHistory() {
+      const history = getDailyHistory(loadSessions());
+      const container = document.getElementById('historyContainer');
+      if (history.length === 0) {
+        container.innerHTML =
+          '<div class="history-empty">No training sessions yet. Hit Start to begin.</div>';
+        return;
+      }
+      const max = Math.max(...history.map(h => h.seconds));
+      container.innerHTML = '<div class="history-list">' + history.map(h => {
+        const pct = max > 0 ? Math.round((h.seconds / max) * 100) : 0;
+        return `
+          <div class="history-item">
+            <div>
+              <div class="history-day">${h.day_name}</div>
+              <div class="history-date">${h.formatted}</div>
+              <div class="history-bar-wrap">
+                <div class="history-bar" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div class="history-right">
+              <div class="history-time">${fmtDuration(h.seconds)}</div>
+            </div>
+          </div>`;
+      }).join('') + '</div>';
+    }
+
+    // ── Actions ──
+    function startSession() {
+      if (loadActive()) { showToast('Already running!', 'error'); return; }
+      saveActive({ start: nowSec() });
+      renderTimer();
+      startTicking();
+      showToast('Session started. Lock in!', 'success');
+    }
+
+    function stopSession() {
+      const active = loadActive();
+      if (!active) { showToast('No active session', 'error'); return; }
+      const end = nowSec();
+      const duration = end - active.start;
+      const sessions = loadSessions();
+      // Date the session by when it ended (local time)
+      sessions.push({ date: localDateStr(new Date()), start: active.start, end, duration });
+      saveSessions(sessions);
+      saveActive(null);
+      stopTicking();
+      renderTimer();
+      renderStats();
+      renderHistory();
+      showToast(`Session saved: ${fmtDuration(Math.round(duration))}`, 'success');
+    }
+
+    function startTicking() {
+      if (timerInterval) return;
+      timerInterval = setInterval(renderTimer, 1000);
+    }
+    function stopTicking() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+
+    // ── Wire up ──
+    document.getElementById('btnStart').addEventListener('click', startSession);
+    document.getElementById('btnStop').addEventListener('click', stopSession);
+    document.querySelectorAll('.stat-card').forEach(card => {
+      card.addEventListener('click', () => selectStat(card.dataset.stat));
+    });
+
+    // Recompute the clock whenever the app is reopened / brought back to foreground.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) renderTimer();
+    });
+
+    // Init
+    renderTimer();
+    renderStats();
+    renderHistory();
+    if (loadActive()) startTicking();
+
+    // Register service worker for offline / installable app behaviour.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
